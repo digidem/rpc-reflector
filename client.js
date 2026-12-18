@@ -31,7 +31,7 @@ import { isMessageEvent } from './lib/is-message-event.js'
 /** @typedef {import('./lib/types.js').Logger} Logger */
 /**
  * @typedef {object} ClientOptions
- * @property {number} [timeout=5000] Optionally set timeout (default 5000)
+ * @property {number | ((method: string[]) => number)} [timeout=5000] Timeout in milliseconds (default 5000), or a function called for each request with the method path that returns one. `Infinity` disables the timeout.
  * @property {false | Logger} [logger = false] options.logger Set to `false` to disable logging, or pass a logger (e.g. a pino instance or the global `console`) to enable it
  * @property {OnRequestHook} [onRequestHook] Optional hook to observe and modify a request and its metadata, and to await the response.
  */
@@ -372,12 +372,14 @@ export function createClient(
 
         const { resolve, reject, promise } = pDefer()
         pending.set(msgId, [resolve, reject])
+        const milliseconds =
+          typeof timeout === 'function' ? timeout(propArray) : timeout
         const resultPromiseWithTimeout = promiseTimeout(promise, {
-          milliseconds: timeout,
+          milliseconds,
           fallback() {
             // Cleanup pending handlers because they will never be called now
             pending.delete(msgId)
-            throw new TimeoutError({ timeout })
+            throw new TimeoutError({ timeout: milliseconds })
           },
         })
         sendRequest(
