@@ -386,6 +386,45 @@ function runTests(setup) {
     t.end()
   })
 
+  test('timeout can be a function of the method path', async (t) => {
+    /** @type {string[][]} */
+    const seen = []
+    const { client, server } = setup(t, myApi, {
+      timeout: (method) => {
+        seen.push(method)
+        return method.join('.') === 'deep.nested.mult' ? Infinity : 100
+      },
+    })
+    server.close()
+    const exempt = client.deep.nested.mult(2, 3)
+    try {
+      await client.add(1, 2)
+      t.fail('Should not resolve')
+    } catch (error) {
+      t.true(error instanceof TimeoutError, 'Threw with a TimeoutError')
+      t.true(
+        ensureError(error).message.includes('100ms'),
+        'Error message includes the timeout returned for that method',
+      )
+    }
+    const outcome = await Promise.race([
+      exempt.then(
+        () => 'settled',
+        () => 'settled',
+      ),
+      new Promise((resolve) => setTimeout(resolve, 150, 'pending')),
+    ])
+    t.equal(outcome, 'pending', 'Method given Infinity has not timed out')
+    t.deepEqual(
+      seen,
+      [['deep', 'nested', 'mult'], ['add']],
+      'Function is called with the method path of each request',
+    )
+    createClient.close(client)
+    await exempt.catch(() => {})
+    t.end()
+  })
+
   /** @type {['prop',
     'objectProp',
     'arrayProp',
