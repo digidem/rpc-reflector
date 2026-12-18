@@ -90,7 +90,7 @@ If `channel` is a MessagePort you will need to manually call [`port.start()`](ht
 
 - `logger`: An instance of Pino Logger or a compatible logger. If not provided, no logging will be done.
 - `onRequestHook: (request: Omit<MsgRequestObj, 'metadata'>, next: (request: MsgRequestObj) => Promise<any>) => void` Optional hook to observe and modify a request and its metadata, and to await the response.
-- `timeout`: Optional timeout in milliseconds for requests. Default `5000`ms. Note that any code that takes longer than timeout will also trigger it. Use it with caution to catch timeouts in your message channel if you know your API methods will not take longer than the timeout to respond.
+- `timeout`: Optional timeout in milliseconds for requests, or a function `(method: string[]) => number` that returns the timeout for each request from its method path (e.g. `['project', 'invite']`), for APIs where a few methods legitimately take longer than the rest. Return `Infinity` for no timeout. Default `5000`ms. Note that any code that takes longer than timeout will also trigger it. Use it with caution to catch timeouts in your message channel if you know your API methods will not take longer than the timeout to respond.
 
 Returns `clientApi` which can be called with any method on the `api` passed to `createServer()`. Events on `api` can be subscribed to via `clientApi.on(eventName, handler)` on the client. Properties/fields on the server `api` can be access by calling a method with the same name on the client API, e.g. to access the property `api.myProp`, on the client call `await clientApi.myProp()`.
 
